@@ -706,7 +706,11 @@ def browser_assert(ui, request, allow_web, allow_prf, cancel):
 		# The default RP ID is the origin's DNS hostname, not its port.
 		rp = https_origin_host(origin)
 		options["rpId"] = rp
-	require(set(extensions) <= {"prf"}, "Unsupported WebAuthn extension")
+	# WebAuthn client extensions are optional. Process only the extensions
+	# implemented here; never forward unknown inputs or claim their support.
+	if set(extensions) - {"prf"}:
+		print("Browser request: ignored unsupported optional WebAuthn extensions", flush=True)
+		extensions = {key: value for key, value in extensions.items() if key == "prf"}
 	authorize_browser(origin, rp, allow_web, allow_prf, "prf" in extensions)
 	if "prf" in extensions:
 		require(isinstance(extensions["prf"], dict), "Invalid PRF request")
