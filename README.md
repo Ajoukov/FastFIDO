@@ -6,6 +6,10 @@ Fast, direct YubiKey authentication on Windows without the Windows Security choo
 - Chrome passkey authentication, including WebAuthn PRF and Bitwarden vault unlock.
 - A single PIN and touch dialog for both SSH and browser authentication.
 
+<img width="155" height="200" alt="image" src="https://github.com/user-attachments/assets/7d822142-a729-44a0-ab56-da8d14f66ef3" />
+<img width="357" height="200" alt="image" src="https://github.com/user-attachments/assets/0df7f038-4c1e-4ddb-a6bb-b8130432dd70" />
+<img width="213" height="200" alt="image" src="https://github.com/user-attachments/assets/6f7af3f0-353f-4bd7-8e40-4404f8c34f60" />
+
 ## Installation
 
 For Chrome support, build the native messaging host on Linux with x86-64 MinGW:
