@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "FastFIDO (experimental)",
+  "version": "0.1.0",
+  "description": "YubiKey sign-in through a local FastFIDO backend. Click the toolbar icon to toggle.",
+  "permissions": ["webAuthenticationProxy", "nativeMessaging", "storage", "alarms"],
+  "background": {"service_worker": "worker.js"},
+  "action": {"default_title": "FastFIDO: click to toggle"},
+  "minimum_chrome_version": "120"
+}

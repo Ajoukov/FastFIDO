@@ -1,0 +1,40 @@
+# Build products and imported/generated headers
+*.exe
+*.dll
+*.lib
+*.a
+*.o
+*.pdb
+sk-api.h
+
+# Private environment and generated registration
+.venv/
+.venv-old*/
+venv/
+__pycache__/
+*.py[cod]
+*.log
+native-host.json
+allowed-id.txt
+
+# Local experiments and backups
+.fastfido-v01-backup*/
+*.before-*
+*.bak
+*.backup
+*.old
+*.zip.[0-9]*
+fastfido-sk-ucrt.c
+fastfido-*.sh.*
+fastfido-create.sh
+fastfido-diagnostics.sh
+fastfido-finalize.sh
+*.zip
+
+# Never commit local key material
+*.pem
+*.key
+*.sig
+id_*
+.ssh/
+keys/
