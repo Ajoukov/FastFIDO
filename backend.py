@@ -203,8 +203,9 @@ def watch_connection(pipe, cancel, done):
 
 class AuthenticationUI:
 	"""Keep Tk on the main thread while the authenticator performs blocking I/O."""
-	def __init__(self, root):
+	def __init__(self, root, pin_auto_submit_length):
 		self.root = root
+		self.pin_auto_submit_length = pin_auto_submit_length
 		self.calls = queue.Queue()
 		self.jobs = queue.Queue()
 
@@ -275,9 +276,11 @@ def fingerprint_icon(parent):
 
 
 class AuthenticationWindow:
-	def __init__(self, root, context, cancel):
+	def __init__(self, root, context, cancel, pin_auto_submit_length):
 		self.root = root
 		self.cancel = cancel
+		self.pin_auto_submit_length = pin_auto_submit_length
+		self.auto_submit_job = None
 		self.pin = None
 		self.waiting = True
 		self.finished = tk.BooleanVar(master=root, value=False)
@@ -300,6 +303,9 @@ class AuthenticationWindow:
 		self.status = tk.Label(window, text="Enter PIN", anchor="w")
 		self.status.grid(row=2, column=0, columnspan=2, sticky="ew", padx=18, pady=(8, 8))
 		self.entry = tk.Entry(window, show="*", exportselection=False, font=("Segoe UI", 13), width=34)
+		if self.pin_auto_submit_length:
+			self.entry.configure(validate="key",
+				validatecommand=(window.register(self.pin_changed), "%P"))
 		self.entry.grid(row=3, column=0, columnspan=2, sticky="ew", padx=18, pady=(0, 10))
 		self.touch_label = tk.Label(window, text="Touch your YubiKey", font=("Segoe UI", 13), anchor="w")
 		self.touch_label.grid(row=3, column=0, columnspan=2, sticky="ew", padx=18, pady=(0, 10))
@@ -383,6 +389,19 @@ class AuthenticationWindow:
 		self.pin = None
 		return pin
 
+	def pin_changed(self, proposed):
+		if (self.waiting and not self.cancel.is_set() and self.auto_submit_job is None
+				and len(proposed) == self.pin_auto_submit_length):
+			# Let Tk finish the edit before reading or clearing the entry.
+			self.auto_submit_job = self.window.after_idle(self.auto_submit)
+		return True
+
+	def auto_submit(self):
+		self.auto_submit_job = None
+		if (self.waiting and not self.cancel.is_set()
+				and len(self.entry.get()) == self.pin_auto_submit_length):
+			self.submit()
+
 	def submit(self, event=None):
 		if not self.waiting or self.cancel.is_set():
 			return
@@ -430,7 +449,7 @@ class AuthenticationWindow:
 			self.cancel_job = self.window.after(50, self.check_cancel)
 
 	def close(self):
-		for job in (self.cancel_job, self.focus_job):
+		for job in (self.cancel_job, self.focus_job, self.auto_submit_job):
 			if job is not None:
 				self.window.after_cancel(job)
 		self.pin = None
@@ -455,7 +474,8 @@ class Interaction(UserInteraction):
 		if self.attempted or self.cancel.is_set():
 			return None
 		self.attempted = True
-		self.dialog = self.ui.call(AuthenticationWindow, self.ui.root, self.context, self.cancel)
+		self.dialog = self.ui.call(AuthenticationWindow, self.ui.root, self.context, self.cancel,
+			self.ui.pin_auto_submit_length)
 		pin = self.ui.call(self.dialog.request_pin)
 		self.approved = bool(pin)
 		return pin
@@ -547,7 +567,7 @@ def ssh_sign(ui, data, context, configured_key, cancel):
 	try:
 		ctap = Ctap2(device)
 		client = ClientPin(ctap)
-		dialog = ui.call(AuthenticationWindow, ui.root, context, cancel)
+		dialog = ui.call(AuthenticationWindow, ui.root, context, cancel, ui.pin_auto_submit_length)
 		print(f"SSH PIN dialog prepared: {(time.perf_counter()-start)*1000:.1f} ms", flush=True)
 		pin = ui.call(dialog.request_pin)
 		require(bool(pin) and not cancel.is_set(), "Canceled")
@@ -915,7 +935,11 @@ def main():
 		help="Optional restrictive PRF list; required for PRF in allowlisted web mode")
 	parser.add_argument("--disable-web", action="store_true", help="Only allow configured SSH integration")
 	parser.add_argument("--log-file", help="Optional administrator-owned log file for pythonw startup")
+	parser.add_argument("--pin-auto-submit-length", type=int, default=0, metavar="N",
+		help="Automatically submit a PIN of N characters (4-63); 0 disables it")
 	args = parser.parse_args()
+	if args.pin_auto_submit_length != 0 and not 4 <= args.pin_auto_submit_length <= 63:
+		parser.error("--pin-auto-submit-length must be 0 or between 4 and 63")
 	require(ctypes.windll.shell32.IsUserAnAdmin(), "Run this process as administrator")
 	if args.log_file:
 		sys.stdout = open(args.log_file, "a", encoding="utf-8", buffering=1)
@@ -936,7 +960,7 @@ def main():
 		"SSH-only mode requires an SSH key and no web allowlists")
 	root = tk.Tk()
 	root.withdraw()
-	ui = AuthenticationUI(root)
+	ui = AuthenticationUI(root, args.pin_auto_submit_length)
 	sid = pipe_identity()
 	base = Path(__file__).resolve().parent
 	native = os.path.normcase(str(base / "fastfido-native.exe"))

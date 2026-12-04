@@ -2,7 +2,9 @@ param(
 	[string]$SshKey,
 	[string[]]$AllowWeb = @(),
 	[string[]]$AllowPrf = @(),
-	[switch]$DisableWeb
+	[switch]$DisableWeb,
+	[ValidateScript({ $_ -eq 0 -or ($_ -ge 4 -and $_ -le 63) })]
+	[int]$PinAutoSubmitLength = 0
 )
 $ErrorActionPreference = 'Stop'
 $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -71,6 +73,9 @@ if ($SshKey) {
 }
 if ($DisableWeb) {
 	$arguments += '--disable-web'
+}
+if ($PinAutoSubmitLength) {
+	$arguments += @('--pin-auto-submit-length', [string]$PinAutoSubmitLength)
 }
 foreach ($pair in $AllowWeb) {
 	$arguments += @('--allow-web', (Quote-TaskArg $pair))
